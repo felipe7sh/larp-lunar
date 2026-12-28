@@ -8,4 +8,4 @@ modId = "${modId}"
 version = "${modVersion}"
 displayName = "Larp"
 description = "${description}"
-authors = ["felipe7sh"]
+authors = ["frosty"]

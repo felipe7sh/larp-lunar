@@ -6,7 +6,7 @@
     "name": "Larp",
     "description": "${description}",
     "authors": [
-        "felipe7sh"
+        "frosty"
     ],
     "license": "AGPL-3.0-or-later",
     "languageAdapters": {

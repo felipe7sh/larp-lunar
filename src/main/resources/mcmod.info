@@ -5,7 +5,7 @@
         "description": "${description}",
         "version": "${version}",
         "authorList": [
-            "felipe7sh"
+            "frosty"
         ]
     }
 ]
