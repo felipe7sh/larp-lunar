@@ -44,6 +44,31 @@ mvn -B package
 
 The artifact lands at `target/larp.jar`.
 
+## Visibility and risks
+
+- **Local only.** Unlocks, capes and saves live entirely in your client. No packet is sent to any server and
+  nothing is synced back to Lunar's backend: other players and servers see your real account appearance (your
+  real cloak, no fake cosmetics). The whole feature is for your own screen.
+- **Server rules.** Modified clients and client-side cosmetics are banned or flagged by some servers' rules and
+  anti-cheats. This patch changes nothing about the packets you send, but enforcement is server-side and varies
+  from server to server — check each server's rules before using it online.
+- **Lunar Client terms.** Patching Lunar Client's jar violates Lunar Client's terms of service. This project is
+  not affiliated with Lunar Client, Mojang or Microsoft; use at your own risk.
+
+## Update safety: how it fails
+
+The patch is designed to **never crash your game**, even when a Lunar update moves its hooks:
+
+- The mixin config is `required: false`: if a Lunar update renames or moves a hook, that mixin simply does not
+  apply, the affected unlock silently turns off, and the game boots normally.
+- Obfuscated classes and members are located by structure (method shapes, field types); when a shape changes,
+  the loader logs what it could not find and skips that feature.
+- The cloak store is wrapped so Lunar's catalog reloads can never leave a dangling cosmetic id in front of the
+  renderer — the one failure mode that ever crashed in early versions.
+- If stage 0 cannot start at all, it logs `larp: off for this launch` and Lunar runs untouched.
+
+Worst case: a feature is off and a log line explains it — not a crash.
+
 ## Where things live at runtime
 
 | Path | Content |
@@ -74,9 +99,12 @@ macOS).
 ## Compatibility notes
 
 - Tested against Lunar Client's multiver jar on Minecraft 1.8.9 (Forge/LaunchWrapper) and 26.x (Fabric).
+- Minecraft version range = whatever Lunar Client's multiver jar supports; this patch rides on top of it.
+  Minecraft 1.7.10 and older are **not** reachable: Lunar Client itself does not run there. Unlockers that work
+  on 1.7 modify the vanilla client directly — a different approach, outside this project's scope.
 - ModLauncher 2-8 (Forge 1.14-1.16) is not supported; everything newer is.
 - A Lunar update that renames an obfuscated class or method only degrades the unlock mixins (the one place names
-  are assumed); the capes, saves and loader keep working through structural discovery.
+  are assumed); the capes, saves and loader keep working through structural discovery. See "Update safety" above.
 
 ## License
 
