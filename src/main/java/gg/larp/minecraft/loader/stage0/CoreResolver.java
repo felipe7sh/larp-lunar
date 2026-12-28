@@ -14,7 +14,7 @@ final class CoreResolver {
         try {
             URL url = CoreResolver.class.getProtectionDomain().getCodeSource().getLocation();
             if (url != null) {
-                Path jar = Paths.get(URLDecoder.decode(url.getFile(), "UTF-8")).toAbsolutePath();
+                Path jar = fromUrl(url);
                 if (Files.isRegularFile(jar)) {
                     Stage0Log.info("core: using %s", jar.getFileName());
                     return jar;
@@ -26,6 +26,18 @@ final class CoreResolver {
         }
         Stage0Log.warn("core: own jar not found on disk");
         return null;
+    }
+
+    private static Path fromUrl(URL url) throws Exception {
+        try {
+            return Paths.get(url.toURI()).toAbsolutePath();
+        } catch (Exception e) {
+            String path = URLDecoder.decode(url.getFile(), "UTF-8");
+            if (path.length() > 2 && path.charAt(0) == '/' && path.charAt(2) == ':') {
+                path = path.substring(1);
+            }
+            return Paths.get(path).toAbsolutePath();
+        }
     }
 }
 
