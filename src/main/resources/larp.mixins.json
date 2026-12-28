@@ -7,8 +7,7 @@
         "com.lunarclient.websocket.badge.v1.MixinBadgeServiceStub",
         "com.lunarclient.websocket.cosmetic.v2.MixinCosmeticServiceStub",
         "com.lunarclient.websocket.emote.v1.MixinEmoteServiceStub",
-        "com.lunarclient.websocket.spray.v1.MixinSprayServiceStub",
-        "larp.MixinStaffModHandler"
+        "com.lunarclient.websocket.spray.v1.MixinSprayServiceStub"
     ],
     "injectors": {
         "defaultRequire": 0

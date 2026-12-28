@@ -24,6 +24,7 @@ import com.lunarclient.websocket.cosmetic.v2.UpdateOutfitResponse;
 import gg.larp.minecraft.lunar.util.FileUtils;
 import gg.larp.minecraft.lunar.util.LunarPlus;
 import gg.larp.minecraft.lunar.util.Replies;
+import gg.larp.minecraft.lunar.util.StaffMods;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
@@ -35,6 +36,7 @@ import static gg.larp.minecraft.lunar.util.ServiceLog.log;
 public class MixinCosmeticServiceStub {
     @Overwrite
     public void login(RpcController rpcController, LoginRequest loginRequest, RpcCallback<LoginResponse> rpcCallback) {
+        StaffMods.unlock();
 
         List<Outfit> outfits = FileUtils.readOutfits();
         OutfitTree outfitTree = FileUtils.readOutfitTree(outfits);

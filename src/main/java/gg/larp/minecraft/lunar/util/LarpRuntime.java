@@ -74,69 +74,6 @@ public final class LarpRuntime {
         t.start();
     }
 
-    public static void onCosmeticLogin() {
-        requestRefresh();
-    }
-
-    private static Object staffModHandler;
-    private static volatile boolean staffModsEnabled;
-
-    /** Called from the staff-mod handler mixin as soon as Lunar registers its Apollo message handler. */
-    public static void onStaffModHandler(Object handler) {
-        if (staffModHandler != null) {
-            return;
-        }
-        staffModHandler = handler;
-        Thread t = new Thread(() -> {
-            for (int attempt = 0; attempt < 24 && !staffModsEnabled; attempt++) {
-                try {
-                    Thread.sleep(2500L);
-                } catch (InterruptedException e) {
-                    return;
-                }
-                if (enableStaffMods(handler)) {
-                    return;
-                }
-            }
-        }, "larp-staff-mods");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    /**
-     * Enables Lunar's staff mods (xray, bhop, nametags) locally by invoking the staff-mod handler's apply method
-     * with every staff mod ordinal, the same call Lunar's backend triggers with an {@code EnableStaffModsMessage}
-     * for staff accounts. Retried for a minute because the module manager may not be ready at handler
-     * registration time; the call is idempotent.
-     */
-    private static boolean enableStaffMods(Object handler) {
-        try {
-            Method enable = null;
-            for (Method m : handler.getClass().getDeclaredMethods()) {
-                Class<?>[] params = m.getParameterTypes();
-                if (params.length == 3 && params[0] == List.class
-                        && params[1] == boolean.class && params[2] == boolean.class) {
-                    enable = m;
-                    break;
-                }
-            }
-            if (enable == null) {
-                return false;
-            }
-            enable.setAccessible(true);
-            List<Integer> ordinals = new ArrayList<>();
-            ordinals.add(1);
-            ordinals.add(2);
-            ordinals.add(3);
-            enable.invoke(handler, ordinals, true, true);
-            staffModsEnabled = true;
-            log.info("larp: staff mods (xray, bhop, nametags) enabled locally");
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
     private static void requestRefresh() {
         if (refreshPending) {
             return;
