@@ -1,8 +1,9 @@
 # Larp
 
 A single-jar client patch for **Lunar Client** that unlocks cosmetics, emotes, sprays and badges locally,
-persists your Lunar state across launches, and adds the five **MineCon capes** (2011, 2012, 2013, 2015, 2016)
-to Lunar's cloaks tab.
+persists your Lunar state across launches, adds the five **MineCon capes** (2011, 2012, 2013, 2015, 2016)
+and the three **Mojang staff capes** (Mojang, Classic Mojang, Mojang Studios) to Lunar's cloaks tab, and
+unlocks Lunar's own staff cloaks that ship in the local catalog.
 
 **No multiplayer, no relay, no server component, no telemetry.** Everything happens inside your client;
 nothing is ever sent to Lunar's backend or to any server of ours.
@@ -19,8 +20,11 @@ needs Lunar's own jar on your machine).
   and unlocks Lunar+ colors and logo colors.
 - Saves and restores your Lunar state yourself, in plain binary files: outfits, selected outfit, equipped
   emotes/sprays, badge, logo color and Lunar+ color.
-- Injects the five MineCon capes into the cloaks tab so you can preview and wear them; the cape textures are
-  bundled in the jar and copied into Lunar's `dev_cosmetics` asset folder on first launch.
+- Injects the five MineCon capes and the three Mojang staff capes into the cloaks tab so you can preview and
+  wear them; the cape textures are bundled in the jar and copied into Lunar's `dev_cosmetics` asset folder on
+  first launch.
+- Unlocks Lunar's staff cloaks that ship in the local catalog (Lunar Client Staff, Lunar Developer, staff
+  holiday/summer cloaks...) by clearing their `special` flag, so the tab offers them like any other cloak.
 - Works on Lunar Client's multiver jar across launcher platforms: LaunchWrapper/Forge (1.8.9), ModLauncher,
   Fabric and NeoForge. One jar per profile, no dependencies to install.
 
@@ -76,6 +80,7 @@ Worst case: a feature is off and a log line explains it — not a crash.
 | `%APPDATA%\.minecraft\larp\lunar\*.bin` | Your saved Lunar state (outfits, emotes, sprays, badge, colors) |
 | `%APPDATA%\.minecraft\larp\logs\*.log` | INFO/WARN/ERROR diagnostics |
 | `~/.lunarclient/textures/assets/lunar/dev_cosmetics/cloaks/larp_minecon_*.png` | The MineCon cape textures copied from the jar |
+| `~/.lunarclient/textures/assets/lunar/dev_cosmetics/cloaks/larp_mojang_*.png` | The Mojang staff cape textures copied from the jar |
 
 There is **no configuration file and no config properties**: the capes are always on, and the save folder is
 always `%APPDATA%\.minecraft\larp\` (`~/.local/share/larp` on Linux, `~/Library/Application Support/larp` on
@@ -88,10 +93,13 @@ macOS).
   game's class path, registers the mixin config (`larp.mixins.json`) and calls the patch entry point.
 - The patch overwrites Lunar's protobuf service stubs (cosmetic/emote/spray/badge login and equip calls) so the
   unlocks and the saves happen through Lunar's own code paths.
-- The capes are injected into Lunar's cosmetics manager store map under ids `900001..900005`. Lunar's catalog
-  reload clears that map, so the store map is wrapped in a map that refuses to lose those ids: reloads and logins
-  rebuild the catalog from a store that still contains the capes, and no dangling cosmetic id ever reaches the
-  cloak renderer.
+- The capes are injected into Lunar's cosmetics manager store map under ids `900001..900005` (MineCon) and
+  `900011..900013` (Mojang). Lunar's catalog reload clears that map, so the store map is wrapped in a map that
+  refuses to lose those ids: reloads and logins rebuild the catalog from a store that still contains the capes,
+  and no dangling cosmetic id ever reaches the cloak renderer.
+- Lunar's staff cloaks ship in the local catalog flagged `special`, which keeps them out of the cloaks tab. The
+  patch clears that flag on the store entries (the flag's obfuscated field is located by probing: the boolean
+  whose temporary clear makes `isSpecial()` report false), so the tab offers them normally.
 - Obfuscated Lunar classes and members are located by structure (method shapes, field types), not by name. The
   only mixins target Lunar's protobuf service stubs, whose names are stable across Lunar versions - that is what
   keeps the patch working across Lunar updates.

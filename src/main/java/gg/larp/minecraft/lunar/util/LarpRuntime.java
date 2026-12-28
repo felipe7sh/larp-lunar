@@ -28,6 +28,12 @@ public final class LarpRuntime {
 
     private static final String[] CAPE_YEARS = {"2011", "2012", "2013", "2015", "2016"};
     private static final int CAPE_ID_BASE = 900001;
+    // the Mojang staff capes, ids continue after the MineCon block
+    private static final int MOJANG_ID_BASE = CAPE_ID_BASE + 10;
+    private static final String[] MOJANG_KEYS = {"mojang", "mojang_classic", "mojang_studios"};
+    private static final String[] MOJANG_NAMES = {"Mojang Cape", "Classic Mojang Cape", "Mojang Studios Cape"};
+    // Lunar staff cloaks in the local catalog, unlocked by clearing their "special" flag
+    private static final int[] STAFF_CAPE_IDS = {9372, 9371, 9370, 8398, 5623, 5255, 5147, 3728, 1984, 1467, 1103};
 
     private static final String CAPE_FILE_PREFIX = "larp_minecon_";
     private static final String CAPE_RESOURCE_PREFIX = "minecon_";
@@ -152,28 +158,18 @@ public final class LarpRuntime {
             return;
         }
         entryCtor.setAccessible(true);
+        unlockStaffCloaks(store, entryClass);
         boolean added = false;
+        List<Integer> ids = new ArrayList<>();
         for (int i = 0; i < CAPE_YEARS.length; i++) {
-            int id = CAPE_ID_BASE + i;
-            if (store.containsKey(id)) {
-                continue;
-            }
-            Object entry;
-            try {
-                entry = entryCtor.newInstance(id, "MineCon " + CAPE_YEARS[i],
-                        "lunar:" + CAPE_DIR + CAPE_FILE_PREFIX + CAPE_YEARS[i] + ".png",
-                        CAPE_CATEGORY, "", "", null,
-                        false, false, false, null, false,
-                        Collections.<String>emptyList(),
-                        Collections.<String>emptyList(),
-                        Collections.<String>singletonList(CAPE_CATEGORY),
-                        false);
-            } catch (Throwable t) {
-                log.warn("larp: could not build the MineCon %s store entry: %s", CAPE_YEARS[i], t.toString());
-                continue;
-            }
-            store.put(id, entry);
-            added = true;
+            ids.add(CAPE_ID_BASE + i);
+            added |= addCape(store, entryCtor, CAPE_ID_BASE + i, "MineCon " + CAPE_YEARS[i],
+                    "lunar:" + CAPE_DIR + CAPE_FILE_PREFIX + CAPE_YEARS[i] + ".png");
+        }
+        for (int i = 0; i < MOJANG_KEYS.length; i++) {
+            ids.add(MOJANG_ID_BASE + i);
+            added |= addCape(store, entryCtor, MOJANG_ID_BASE + i, MOJANG_NAMES[i],
+                    "lunar:" + CAPE_DIR + "larp_mojang_" + MOJANG_KEYS[i] + ".png");
         }
 
         Method build = findSingleIntMethod(manager);
@@ -195,8 +191,7 @@ public final class LarpRuntime {
             }
             Object catalog = catalogMap.invoke(manager);
             Object visible = visibleSet == null ? null : visibleSet.invoke(manager);
-            for (int i = 0; i < CAPE_YEARS.length; i++) {
-                int id = CAPE_ID_BASE + i;
+            for (int id : ids) {
                 Object cosmetic = build.invoke(manager, id);
                 if (cosmetic == null) {
                     continue;
@@ -212,7 +207,75 @@ public final class LarpRuntime {
         }
         capesSettled = true;
         if (added) {
-            log.info("larp: %d MineCon cape(s) added to Lunar's cloaks tab", CAPE_YEARS.length);
+            log.info("larp: %d cape(s) added to Lunar's cloaks tab", ids.size());
+        }
+    }
+
+    private static boolean addCape(Map<Integer, Object> store, Constructor<?> entryCtor, int id, String name,
+            String resource) {
+        if (store.containsKey(id)) {
+            return false;
+        }
+        try {
+            store.put(id, entryCtor.newInstance(id, name, resource,
+                    CAPE_CATEGORY, "", "", null,
+                    false, false, false, null, false,
+                    Collections.<String>emptyList(),
+                    Collections.<String>emptyList(),
+                    Collections.<String>singletonList(CAPE_CATEGORY),
+                    false));
+            return true;
+        } catch (Throwable t) {
+            log.warn("larp: could not build the %s store entry: %s", name, t.toString());
+            return false;
+        }
+    }
+
+    /**
+     * Clears the {@code special} flag on the Lunar staff cloaks that ship in the local catalog, so the cloaks tab
+     * offers them like any other cloak. The flag has no stable name, so it is located by probing: the boolean field
+     * whose temporary clear makes {@code isSpecial()} report false is the one.
+     */
+    private static void unlockStaffCloaks(Map<Integer, Object> store, Class<?> entryClass) {
+        if (store.isEmpty()) {
+            return;
+        }
+        try {
+            Method isSpecial = entryClass.getMethod("isSpecial");
+            Field field = null;
+            Object sample = store.values().iterator().next();
+            for (Field f : entryClass.getDeclaredFields()) {
+                if (f.getType() != boolean.class) {
+                    continue;
+                }
+                f.setAccessible(true);
+                boolean old = f.getBoolean(sample);
+                f.setBoolean(sample, false);
+                boolean still = (Boolean) isSpecial.invoke(sample);
+                f.setBoolean(sample, old);
+                if (!still) {
+                    field = f;
+                    break;
+                }
+            }
+            if (field == null) {
+                log.warn("larp: could not locate the special flag on the store entry");
+                return;
+            }
+            field.setAccessible(true);
+            int flipped = 0;
+            for (int id : STAFF_CAPE_IDS) {
+                Object entry = store.get(id);
+                if (entry != null && (Boolean) isSpecial.invoke(entry)) {
+                    field.setBoolean(entry, false);
+                    flipped++;
+                }
+            }
+            if (flipped > 0) {
+                log.info("larp: %d Lunar staff cloak(s) unlocked", flipped);
+            }
+        } catch (Throwable t) {
+            log.warn("larp: staff cloak unlock failed: %s", t.toString());
         }
     }
 
@@ -225,22 +288,30 @@ public final class LarpRuntime {
             return;
         }
         for (String year : CAPE_YEARS) {
-            Path target = dir.resolve(CAPE_FILE_PREFIX + year + ".png");
-            try (InputStream in = LarpRuntime.class.getResourceAsStream(
-                    "/gg/larp/minecraft/lunar/assets/minecon/" + CAPE_RESOURCE_PREFIX + year + ".png")) {
-                if (in == null) {
-                    log.warn("larp: texture %s is missing from the jar", year);
-                    continue;
-                }
-                byte[] bytes = readAll(in);
-                if (Files.exists(target) && java.util.Arrays.equals(Files.readAllBytes(target), bytes)) {
-                    continue;
-                }
-                AtomicFiles.write(target, bytes);
-                log.info("larp: wrote texture %s", target);
-            } catch (IOException e) {
-                log.warn("larp: could not write %s: %s", target, e.toString());
+            writeTexture(dir, CAPE_FILE_PREFIX + year + ".png",
+                    "/gg/larp/minecraft/lunar/assets/minecon/" + CAPE_RESOURCE_PREFIX + year + ".png");
+        }
+        for (String key : MOJANG_KEYS) {
+            writeTexture(dir, "larp_mojang_" + key + ".png",
+                    "/gg/larp/minecraft/lunar/assets/mojang/" + key + ".png");
+        }
+    }
+
+    private static void writeTexture(Path dir, String fileName, String resource) {
+        Path target = dir.resolve(fileName);
+        try (InputStream in = LarpRuntime.class.getResourceAsStream(resource)) {
+            if (in == null) {
+                log.warn("larp: texture %s is missing from the jar", fileName);
+                return;
             }
+            byte[] bytes = readAll(in);
+            if (Files.exists(target) && java.util.Arrays.equals(Files.readAllBytes(target), bytes)) {
+                return;
+            }
+            AtomicFiles.write(target, bytes);
+            log.info("larp: wrote texture %s", target);
+        } catch (IOException e) {
+            log.warn("larp: could not write %s: %s", target, e.toString());
         }
     }
 
@@ -382,7 +453,7 @@ public final class LarpRuntime {
         private boolean pinned(Object key) {
             return key instanceof Integer
                     && ((Integer) key) >= CAPE_ID_BASE
-                    && ((Integer) key) < CAPE_ID_BASE + CAPE_YEARS.length;
+                    && ((Integer) key) < CAPE_ID_BASE + 100;
         }
 
         @Override
