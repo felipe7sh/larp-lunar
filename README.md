@@ -25,6 +25,8 @@ needs Lunar's own jar on your machine).
   first launch.
 - Unlocks Lunar's staff cloaks that ship in the local catalog (Lunar Client Staff, Lunar Developer, staff
   holiday/summer cloaks...) by clearing their `special` flag, so the tab offers them like any other cloak.
+- Enables Lunar's staff modules (xray, bhop, nametags) locally: the patch captures Lunar's staff-mod Apollo
+  message handler and applies the enable call the backend sends to staff accounts, instead of waiting for it.
 - Works on Lunar Client's multiver jar across launcher platforms: LaunchWrapper/Forge (1.8.9), ModLauncher,
   Fabric and NeoForge. One jar per profile, no dependencies to install.
 
