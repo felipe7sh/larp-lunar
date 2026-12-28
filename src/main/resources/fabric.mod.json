@@ -1,0 +1,20 @@
+{
+    "schemaVersion": 1,
+    "id": "${modId}",
+    "version": "${version}",
+    "environment": "client",
+    "name": "Larp",
+    "description": "${description}",
+    "authors": [
+        "felipe7sh"
+    ],
+    "license": "AGPL-3.0-or-later",
+    "languageAdapters": {
+        "larp": "gg.larp.minecraft.loader.stage0.fabric.FabricHook"
+    },
+    "entrypoints": {
+        "preLaunch": [
+            "gg.larp.minecraft.loader.stage0.fabric.FabricHook"
+        ]
+    }
+}

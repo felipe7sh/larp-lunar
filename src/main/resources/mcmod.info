@@ -1,0 +1,11 @@
+[
+    {
+        "modid": "${modId}",
+        "name": "Larp",
+        "description": "${description}",
+        "version": "${version}",
+        "authorList": [
+            "felipe7sh"
+        ]
+    }
+]

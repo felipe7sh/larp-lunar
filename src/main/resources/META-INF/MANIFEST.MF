@@ -1,0 +1,6 @@
+Manifest-Version: 1.0
+Automatic-Module-Name: larp
+FMLModType: GAMELIBRARY
+TweakOrder: 0
+TweakClass: gg.larp.minecraft.loader.stage0.launchwrapper.LaunchWrapperHook
+MixinConfigs: larp.mixins.json

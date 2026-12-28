@@ -1,0 +1,10 @@
+modLoader = "lowcodefml"
+loaderVersion = "[1,)" # lowcodefml is always available
+license = "AGPL-3.0-or-later"
+
+[[mods]]
+modId = "${modId}"
+version = "${modVersion}"
+displayName = "Larp"
+description = "${description}"
+authors = ["felipe7sh"]
