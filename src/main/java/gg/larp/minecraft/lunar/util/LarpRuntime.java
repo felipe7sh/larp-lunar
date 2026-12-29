@@ -36,17 +36,14 @@ public final class LarpRuntime {
     private static final int MOJANG_ID_BASE = CAPE_ID_BASE + 10;
     private static final String[] MOJANG_KEYS = {"mojang", "mojang_classic", "mojang_studios", "mojang_office", "migrator", "vanilla", "minecon_2019", "anniversary_15", "cherry", "pan", "experience", "mcc_15", "twitch", "tiktok", "translator", "mojira", "mapmaker", "cobalt", "scrolls", "turtle", "prismarine", "millionth_customer", "bacon", "birthday", "valentine", "new_year_2011", "common", "menace", "aurora", "copper", "home", "builder", "yearn", "zombie_horse", "hero", "twisted", "moonlight_trail", "crafter", "translator_chinese", "test", "db", "oxeye", "snowman", "spade", "blueprint", "translator_japanese", "avalanche", "cold_shoulder", "winter_wings", "pounce", "snow_golem"};
     private static final String[] MOJANG_NAMES = {"Mojang Cape", "Mojang (Classic) Cape", "Mojang Studios Cape", "Mojang Office Cape", "Migrator Cape", "Vanilla Cape", "Founder's Cape", "15th Anniversary Cape", "Cherry Blossom Cape", "Pan Cape", "Minecraft Experience Cape", "MCC 15th Year Cape", "Purple Heart Cape", "Follower's Cape", "Translator Cape", "Mojira Moderator Cape", "Realms Mapmaker Cape", "Cobalt Cape", "Scrolls Cape", "Turtle Cape", "Prismarine Cape", "Millionth Customer Cape", "Bacon Cape", "Birthday Cape", "Valentine Cape", "New Year's 2011 Cape", "Common Cape", "Menace Cape", "Aurora Cape", "Copper Cape", "Home Cape", "Builder Cape", "Yearn Cape", "Zombie Horse Cape", "Hero Cape", "Twisted Cape", "Moonlight Trail Cape", "Crafter Cape", "Translator (Chinese) Cape", "Test Cape", "dB Cape", "Oxeye Cape", "Snowman Cape", "Spade Cape", "Blueprint Cape", "Translator (Japanese) Cape", "Avalanche Cape", "Cold Shoulder Cape", "Winter Wings Cape", "Pounce Cape", "Snow Golem Cape"};
-    // Lunar staff cloaks in the local catalog, unlocked by clearing their "special" flag
-    private static final int[] STAFF_CAPE_IDS = {9372, 9371, 9370, 8398, 5623, 5255, 5147, 3728, 1984, 1467, 1103};
-
     private static final String CAPE_FILE_PREFIX = "larp_minecon_";
     private static final String CAPE_RESOURCE_PREFIX = "minecon_";
     private static final String CAPE_DIR = "dev_cosmetics/cloaks/";
     private static final String CAPE_CATEGORY = "cloak";
 
     private static volatile boolean capesSettled;
-    private static volatile boolean staffSettled;
-    private static volatile boolean staffWaitLogged;
+    private static volatile boolean specialSettled;
+    private static volatile boolean specialWaitLogged;
     private static volatile Field specialFlagField;
     private static volatile boolean refreshPending;
 
@@ -68,7 +65,7 @@ public final class LarpRuntime {
             long deadline = System.currentTimeMillis() + 600000L;
             while (System.currentTimeMillis() < deadline) {
                 requestRefresh();
-                if (capesSettled && staffSettled) {
+                if (capesSettled && specialSettled) {
                     return;
                 }
                 try {
@@ -77,8 +74,8 @@ public final class LarpRuntime {
                     return;
                 }
             }
-            log.warn("larp: gave up waiting for Lunar after 10 minutes (capes settled: %s, staff cloaks settled: %s)",
-                    capesSettled, staffSettled);
+            log.warn("larp: gave up waiting for Lunar after 10 minutes (capes settled: %s, special items settled: %s)",
+                    capesSettled, specialSettled);
         }, "larp");
         t.setDaemon(true);
         t.start();
@@ -151,8 +148,8 @@ public final class LarpRuntime {
         if (!capesSettled) {
             installCapes();
         }
-        if (!staffSettled) {
-            retryStaffUnlock();
+        if (!specialSettled) {
+            retrySpecialUnlock();
         }
     }
 
@@ -214,8 +211,8 @@ public final class LarpRuntime {
             return;
         }
         entryCtor.setAccessible(true);
-        if (unlockStaffCloaks(store, entryClass)) {
-            staffSettled = true;
+        if (unlockSpecialItems(store, entryClass)) {
+            specialSettled = true;
         }
         boolean added = false;
         List<Integer> ids = new ArrayList<>();
@@ -290,14 +287,15 @@ public final class LarpRuntime {
     }
 
     /**
-     * Clears the {@code special} flag on the Lunar staff cloaks that ship in the local catalog, so the cloaks tab
-     * offers them like any other cloak. The flag has no stable name, so it is located by probing: the boolean field
-     * whose temporary clear makes {@code isSpecial()} report false is the one.
+     * Clears the {@code special} flag on every entry of Lunar's cosmetics store that carries it — staff cloaks,
+     * event and creator capes, pets, shields, wings and every other special item, in all categories — so the tabs
+     * offer them like any other cosmetic. The flag has no stable name, so it is located by probing: the boolean
+     * field whose temporary clear makes {@code isSpecial()} report false is the one.
      *
-     * @return true when every staff cloak entry present in the store is unlocked (or the catalog holds none), so
-     *         the caller can stop retrying; false when Lunar's catalog has not loaded the entries yet
+     * @return true when the pass is done (every special entry flipped, none present, or the flag could not be
+     *         located), so the caller can stop retrying; false when Lunar's catalog has not loaded the store yet
      */
-    private static boolean unlockStaffCloaks(Map<Integer, Object> store, Class<?> entryClass) {
+    static boolean unlockSpecialItems(Map<Integer, Object> store, Class<?> entryClass) {
         if (store.isEmpty()) {
             return false;
         }
@@ -313,17 +311,6 @@ public final class LarpRuntime {
         }
         try {
             Method isSpecial = entryClass.getMethod("isSpecial");
-            List<Object> present = new ArrayList<>();
-            for (int id : STAFF_CAPE_IDS) {
-                Object entry = store.get(id);
-                if (entry != null) {
-                    present.add(entry);
-                }
-            }
-            if (present.isEmpty()) {
-                log.info("larp: Lunar's catalog holds no staff cloak entries, nothing to unlock");
-                return true;
-            }
             Field field = specialFlagField;
             if (field != null && field.getDeclaringClass() != entryClass) {
                 field = null;
@@ -332,25 +319,36 @@ public final class LarpRuntime {
             if (field == null) {
                 field = probeSpecialFlag(entryClass, store.values().iterator().next(), isSpecial);
                 if (field == null) {
-                    log.warn("larp: could not locate the special flag on the store entry, staff cloaks stay locked");
+                    log.warn("larp: could not locate the special flag on the store entry, special items stay locked");
                     return true;
                 }
                 specialFlagField = field;
             }
             field.setAccessible(true);
             int flipped = 0;
-            for (Object entry : present) {
-                if ((Boolean) isSpecial.invoke(entry)) {
-                    field.setBoolean(entry, false);
-                    flipped++;
+            int skipped = 0;
+            for (Object entry : store.values()) {
+                try {
+                    if ((Boolean) isSpecial.invoke(entry)) {
+                        field.setBoolean(entry, false);
+                        flipped++;
+                    }
+                } catch (Throwable ignored) {
+                    skipped++;
                 }
             }
             if (flipped > 0) {
-                log.info("larp: %d Lunar staff cloak(s) unlocked", flipped);
+                log.info("larp: %d special item(s) unlocked", flipped);
+            }
+            if (skipped > 0) {
+                log.warn("larp: %d special item(s) could not be checked, skipped", skipped);
+            }
+            if (flipped == 0 && skipped == 0) {
+                log.info("larp: no special items in Lunar's catalog, nothing to unlock");
             }
             return true;
         } catch (Throwable t) {
-            log.warn("larp: staff cloak unlock failed: %s", t.toString());
+            log.warn("larp: special items unlock failed: %s", t.toString());
             return false;
         }
     }
@@ -374,7 +372,7 @@ public final class LarpRuntime {
         return null;
     }
 
-    private static void retryStaffUnlock() {
+    private static void retrySpecialUnlock() {
         try {
             Object manager = LunarCosmetics.liveManager();
             if (manager == null) {
@@ -393,14 +391,14 @@ public final class LarpRuntime {
             if (!(current instanceof Map)) {
                 return;
             }
-            if (unlockStaffCloaks(castStore(current), entryClass)) {
-                staffSettled = true;
-            } else if (!staffWaitLogged) {
-                staffWaitLogged = true;
-                log.warn("larp: Lunar's catalog has not loaded the staff cloaks yet, will keep retrying");
+            if (unlockSpecialItems(castStore(current), entryClass)) {
+                specialSettled = true;
+            } else if (!specialWaitLogged) {
+                specialWaitLogged = true;
+                log.warn("larp: Lunar's catalog has not loaded the special items yet, will keep retrying");
             }
         } catch (Throwable t) {
-            log.warn("larp: staff cloak retry failed: %s", t.toString());
+            log.warn("larp: special items retry failed: %s", t.toString());
         }
     }
 
