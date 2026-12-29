@@ -75,7 +75,7 @@ public class StaffMods {
             for (Class<?> candidate : findCandidateClasses()) {
                 try {
                     staffMods.addAll(fromClass(candidate));
-                } catch (LinkageError ignored) {
+                } catch (LinkageError | ReflectiveOperationException ignored) {
                 }
             }
         } catch (Throwable e) {

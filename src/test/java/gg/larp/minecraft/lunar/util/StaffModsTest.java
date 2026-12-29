@@ -45,6 +45,100 @@ public class StaffModsTest {
         }
     }
 
+    static class TwoBooleanGetters {
+        static final TwoBooleanGetters INSTANCE = new TwoBooleanGetters("Xray", 1);
+        private final String name;
+        private final int ordinal;
+        private boolean available;
+        private boolean other;
+
+        TwoBooleanGetters(String name, int ordinal) {
+            this.name = name;
+            this.ordinal = ordinal;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public int getOrdinal() {
+            return ordinal;
+        }
+
+        public boolean isAvailable() {
+            return available;
+        }
+
+        public boolean isOther() {
+            return other;
+        }
+
+        public void setAvailable(boolean available) {
+            this.available = available;
+        }
+    }
+
+    static class ExtraNameGetters {
+        static final ExtraNameGetters INSTANCE = new ExtraNameGetters("Xray", 1);
+        private final String name;
+        private final String alias;
+        private final int ordinal;
+        private boolean available;
+
+        ExtraNameGetters(String name, int ordinal) {
+            this.name = name;
+            this.alias = name + "!";
+            this.ordinal = ordinal;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public String getAlias() {
+            return alias;
+        }
+
+        public int getOrdinal() {
+            return ordinal;
+        }
+
+        public boolean isAvailable() {
+            return available;
+        }
+
+        public void setAvailable(boolean available) {
+            this.available = available;
+        }
+    }
+
+    static class NoInstanceFields {
+        private final String name;
+        private final int ordinal;
+        private boolean available;
+
+        NoInstanceFields(String name, int ordinal) {
+            this.name = name;
+            this.ordinal = ordinal;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public int getOrdinal() {
+            return ordinal;
+        }
+
+        public boolean isAvailable() {
+            return available;
+        }
+
+        public void setAvailable(boolean available) {
+            this.available = available;
+        }
+    }
+
     @Test
     public void findsEveryStaticInstance() throws Exception {
         List<StaffMods.StaffMod> mods = StaffMods.fromClass(FakeStaffModClass.class);
@@ -64,5 +158,20 @@ public class StaffModsTest {
     @Test
     public void ignoresClassesWithoutTheShape() throws Exception {
         assertTrue(StaffMods.fromClass(NotAStaffModClass.class).isEmpty());
+    }
+
+    @Test
+    public void rejectsTwoBooleanGetters() throws Exception {
+        assertTrue(StaffMods.fromClass(TwoBooleanGetters.class).isEmpty());
+    }
+
+    @Test
+    public void rejectsExtraNameGetters() throws Exception {
+        assertTrue(StaffMods.fromClass(ExtraNameGetters.class).isEmpty());
+    }
+
+    @Test
+    public void rejectsClassesWithoutInstanceFields() throws Exception {
+        assertTrue(StaffMods.fromClass(NoInstanceFields.class).isEmpty());
     }
 }

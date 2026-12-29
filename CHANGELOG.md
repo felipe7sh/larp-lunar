@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2
+
+- Staff cloak unlock is no longer one-shot: if Lunar's catalog has not loaded the staff cloak entries when the
+  patch first runs, it logs and keeps retrying every 5 seconds (up to 10 minutes) instead of silently staying
+  locked. The `special` flag probe also restores the sample entry in a `finally` block, and every skip path now
+  logs (the misleading "MineCon capes" strings became "larp capes").
+- Staff-mod search no longer aborts on a single bad candidate class, and the smoke test covers the
+  disambiguation rules (two boolean getters, extra name getters, missing instance fields).
+
 ## 0.2.1
 
 - The jar now reports its own version in the boot log, together with the platform, JVM, OS and the Lunar jar
@@ -15,7 +24,8 @@
 - Unlocks Lunar's own staff cloaks that ship in the local catalog by clearing their `special` flag.
 - Unlocks Lunar's staff modules (xray, bhop, nametags) locally: the availability flags live in obfuscated
   classes, found by the shape of their class files and re-applied every second (Lunar re-locks on disconnect).
-- Cape textures are converted to Lunar's 88x68 cloak frames and bundled in the jar.
+- Cape textures are converted to Lunar's 88x68 cloak frames and bundled in the jar. Some MineCon/Mojang cape
+  textures were re-encoded (corner pixels) in this version; upgraders receive the new bytes automatically.
 
 ## 0.1.0
 

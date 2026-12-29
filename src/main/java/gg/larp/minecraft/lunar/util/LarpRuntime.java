@@ -45,6 +45,9 @@ public final class LarpRuntime {
     private static final String CAPE_CATEGORY = "cloak";
 
     private static volatile boolean capesSettled;
+    private static volatile boolean staffSettled;
+    private static volatile boolean staffWaitLogged;
+    private static volatile Field specialFlagField;
     private static volatile boolean refreshPending;
 
     private LarpRuntime() {
@@ -65,7 +68,7 @@ public final class LarpRuntime {
             long deadline = System.currentTimeMillis() + 600000L;
             while (System.currentTimeMillis() < deadline) {
                 requestRefresh();
-                if (capesSettled) {
+                if (capesSettled && staffSettled) {
                     return;
                 }
                 try {
@@ -74,6 +77,8 @@ public final class LarpRuntime {
                     return;
                 }
             }
+            log.warn("larp: gave up waiting for Lunar after 10 minutes (capes settled: %s, staff cloaks settled: %s)",
+                    capesSettled, staffSettled);
         }, "larp");
         t.setDaemon(true);
         t.start();
@@ -146,6 +151,9 @@ public final class LarpRuntime {
         if (!capesSettled) {
             installCapes();
         }
+        if (!staffSettled) {
+            retryStaffUnlock();
+        }
     }
 
     private static void installCapes() {
@@ -159,7 +167,7 @@ public final class LarpRuntime {
         }
         Path assets = lunarAssetsDir();
         if (assets == null) {
-            log.warn("larp: Lunar's asset folder was not found, MineCon capes skipped");
+            log.warn("larp: Lunar's asset folder was not found, larp capes skipped");
             return;
         }
         writeCapeTextures(assets);
@@ -180,12 +188,12 @@ public final class LarpRuntime {
     private static void reinjectCapes(Object manager) {
         Field storeField = findStoreField(manager);
         if (storeField == null) {
-            log.warn("larp: cosmetics store map not found, MineCon capes skipped");
+            log.warn("larp: cosmetics store map not found, larp capes skipped");
             return;
         }
         Class<?> entryClass = storeEntryClass(storeField);
         if (entryClass == null) {
-            log.warn("larp: cosmetics store entry type not found, MineCon capes skipped");
+            log.warn("larp: cosmetics store entry type not found, larp capes skipped");
             return;
         }
         Map<Integer, Object> store;
@@ -202,11 +210,13 @@ public final class LarpRuntime {
 
         Constructor<?> entryCtor = findStoreEntryConstructor(entryClass);
         if (entryCtor == null) {
-            log.warn("larp: cosmetics store entry constructor not found, MineCon capes skipped");
+            log.warn("larp: cosmetics store entry constructor not found, larp capes skipped");
             return;
         }
         entryCtor.setAccessible(true);
-        unlockStaffCloaks(store, entryClass);
+        if (unlockStaffCloaks(store, entryClass)) {
+            staffSettled = true;
+        }
         boolean added = false;
         List<Integer> ids = new ArrayList<>();
         for (int i = 0; i < CAPE_YEARS.length; i++) {
@@ -222,14 +232,14 @@ public final class LarpRuntime {
 
         Method build = findSingleIntMethod(manager);
         if (build == null) {
-            log.warn("larp: cosmetics catalog builder not found, MineCon capes skipped");
+            log.warn("larp: cosmetics catalog builder not found, larp capes skipped");
             return;
         }
         Class<?> cosmeticClass = build.getReturnType();
         Method visibleSet = findStableSet(manager, cosmeticClass);
         Method catalogMap = findCatalogMap(manager, cosmeticClass);
         if (catalogMap == null) {
-            log.warn("larp: cloaks tab catalog not found, MineCon capes skipped");
+            log.warn("larp: cloaks tab catalog not found, larp capes skipped");
             return;
         }
         try {
@@ -250,7 +260,7 @@ public final class LarpRuntime {
                 ((Map<Long, Object>) catalog).put((long) id, cosmetic);
             }
         } catch (Throwable t) {
-            log.warn("larp: could not list the MineCon capes: %s", t.toString());
+            log.warn("larp: could not list the larp capes: %s", t.toString());
             return;
         }
         capesSettled = true;
@@ -283,38 +293,54 @@ public final class LarpRuntime {
      * Clears the {@code special} flag on the Lunar staff cloaks that ship in the local catalog, so the cloaks tab
      * offers them like any other cloak. The flag has no stable name, so it is located by probing: the boolean field
      * whose temporary clear makes {@code isSpecial()} report false is the one.
+     *
+     * @return true when every staff cloak entry present in the store is unlocked (or the catalog holds none), so
+     *         the caller can stop retrying; false when Lunar's catalog has not loaded the entries yet
      */
-    private static void unlockStaffCloaks(Map<Integer, Object> store, Class<?> entryClass) {
+    private static boolean unlockStaffCloaks(Map<Integer, Object> store, Class<?> entryClass) {
         if (store.isEmpty()) {
-            return;
+            return false;
+        }
+        boolean catalogLoaded = false;
+        for (Object key : store.keySet()) {
+            if (!(key instanceof Integer) || ((Integer) key) < CAPE_ID_BASE) {
+                catalogLoaded = true;
+                break;
+            }
+        }
+        if (!catalogLoaded) {
+            return false;
         }
         try {
             Method isSpecial = entryClass.getMethod("isSpecial");
-            Field field = null;
-            Object sample = store.values().iterator().next();
-            for (Field f : entryClass.getDeclaredFields()) {
-                if (f.getType() != boolean.class) {
-                    continue;
-                }
-                f.setAccessible(true);
-                boolean old = f.getBoolean(sample);
-                f.setBoolean(sample, false);
-                boolean still = (Boolean) isSpecial.invoke(sample);
-                f.setBoolean(sample, old);
-                if (!still) {
-                    field = f;
-                    break;
+            List<Object> present = new ArrayList<>();
+            for (int id : STAFF_CAPE_IDS) {
+                Object entry = store.get(id);
+                if (entry != null) {
+                    present.add(entry);
                 }
             }
+            if (present.isEmpty()) {
+                log.info("larp: Lunar's catalog holds no staff cloak entries, nothing to unlock");
+                return true;
+            }
+            Field field = specialFlagField;
+            if (field != null && field.getDeclaringClass() != entryClass) {
+                field = null;
+                specialFlagField = null;
+            }
             if (field == null) {
-                log.warn("larp: could not locate the special flag on the store entry");
-                return;
+                field = probeSpecialFlag(entryClass, store.values().iterator().next(), isSpecial);
+                if (field == null) {
+                    log.warn("larp: could not locate the special flag on the store entry, staff cloaks stay locked");
+                    return true;
+                }
+                specialFlagField = field;
             }
             field.setAccessible(true);
             int flipped = 0;
-            for (int id : STAFF_CAPE_IDS) {
-                Object entry = store.get(id);
-                if (entry != null && (Boolean) isSpecial.invoke(entry)) {
+            for (Object entry : present) {
+                if ((Boolean) isSpecial.invoke(entry)) {
                     field.setBoolean(entry, false);
                     flipped++;
                 }
@@ -322,9 +348,65 @@ public final class LarpRuntime {
             if (flipped > 0) {
                 log.info("larp: %d Lunar staff cloak(s) unlocked", flipped);
             }
+            return true;
         } catch (Throwable t) {
             log.warn("larp: staff cloak unlock failed: %s", t.toString());
+            return false;
         }
+    }
+
+    private static Field probeSpecialFlag(Class<?> entryClass, Object sample, Method isSpecial) throws Exception {
+        for (Field f : entryClass.getDeclaredFields()) {
+            if (f.getType() != boolean.class) {
+                continue;
+            }
+            f.setAccessible(true);
+            boolean old = f.getBoolean(sample);
+            try {
+                f.setBoolean(sample, false);
+                if (!(Boolean) isSpecial.invoke(sample)) {
+                    return f;
+                }
+            } finally {
+                f.setBoolean(sample, old);
+            }
+        }
+        return null;
+    }
+
+    private static void retryStaffUnlock() {
+        try {
+            Object manager = LunarCosmetics.liveManager();
+            if (manager == null) {
+                return;
+            }
+            Field storeField = findStoreField(manager);
+            if (storeField == null) {
+                return;
+            }
+            Class<?> entryClass = storeEntryClass(storeField);
+            if (entryClass == null) {
+                return;
+            }
+            storeField.setAccessible(true);
+            Object current = storeField.get(manager);
+            if (!(current instanceof Map)) {
+                return;
+            }
+            if (unlockStaffCloaks(castStore(current), entryClass)) {
+                staffSettled = true;
+            } else if (!staffWaitLogged) {
+                staffWaitLogged = true;
+                log.warn("larp: Lunar's catalog has not loaded the staff cloaks yet, will keep retrying");
+            }
+        } catch (Throwable t) {
+            log.warn("larp: staff cloak retry failed: %s", t.toString());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<Integer, Object> castStore(Object store) {
+        return (Map<Integer, Object>) store;
     }
 
     private static void writeCapeTextures(Path assets) {
@@ -481,7 +563,7 @@ public final class LarpRuntime {
     private static Map<Integer, Object> ensureProtectedStore(Object manager, Field field) throws IllegalAccessException {
         Object current = field.get(manager);
         if (!(current instanceof Map)) {
-            log.warn("larp: cosmetics store is not a map, MineCon capes skipped");
+            log.warn("larp: cosmetics store is not a map, larp capes skipped");
             return null;
         }
         if (current instanceof ProtectedStore) {
