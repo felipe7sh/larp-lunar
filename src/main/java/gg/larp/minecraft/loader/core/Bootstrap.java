@@ -174,9 +174,9 @@ public final class Bootstrap {
         try (InputStream in = Bootstrap.class.getResourceAsStream("core.properties")) {
             Properties props = new Properties();
             if (in != null) props.load(in);
-            return props.getProperty("version", "0.1.0-SNAPSHOT");
+            return props.getProperty("version", "dev");
         } catch (IOException e) {
-            return "0.1.0-SNAPSHOT";
+            return "dev";
         }
     }
 }

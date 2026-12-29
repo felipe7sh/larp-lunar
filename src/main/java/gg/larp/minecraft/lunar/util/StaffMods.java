@@ -173,7 +173,7 @@ public class StaffMods {
         return false;
     }
 
-    private static List<StaffMod> fromClass(Class<?> clazz) throws ReflectiveOperationException {
+    static List<StaffMod> fromClass(Class<?> clazz) throws ReflectiveOperationException {
         List<StaffMod> staffMods = new ArrayList<>();
         int names = 0;
         int ordinals = 0;
@@ -216,10 +216,10 @@ public class StaffMods {
         return staffMods;
     }
 
-    private static final class StaffMod {
-        private final Object instance;
-        private final Method getter;
-        private final Method setter;
+    static final class StaffMod {
+        final Object instance;
+        final Method getter;
+        final Method setter;
         private boolean failed;
 
         StaffMod(Object instance, Method getter, Method setter) {

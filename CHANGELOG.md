@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- The jar now reports its own version in the boot log, together with the platform, JVM, OS and the Lunar jar
+  in use (name, size, date) — one line to attach when reporting a problem.
+- Fixed a few Mojang/vanilla cape names to match the official ones (Mojang (Classic), Mojira Moderator,
+  Blueprint, Translator (Chinese), Translator (Japanese)).
+- Added a smoke test for the staff-mod shape detection (`StaffModsTest`), run on every build.
+
 ## 0.2.0
 
 - Adds the **51 Mojang/vanilla capes** (Mojang, Classic Mojang, Mojang Studios, Mojang Office, Migrator,

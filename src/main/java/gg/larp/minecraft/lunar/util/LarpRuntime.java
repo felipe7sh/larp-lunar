@@ -14,13 +14,17 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 
 public final class LarpRuntime {
@@ -31,7 +35,7 @@ public final class LarpRuntime {
     // the Mojang staff capes, ids continue after the MineCon block
     private static final int MOJANG_ID_BASE = CAPE_ID_BASE + 10;
     private static final String[] MOJANG_KEYS = {"mojang", "mojang_classic", "mojang_studios", "mojang_office", "migrator", "vanilla", "minecon_2019", "anniversary_15", "cherry", "pan", "experience", "mcc_15", "twitch", "tiktok", "translator", "mojira", "mapmaker", "cobalt", "scrolls", "turtle", "prismarine", "millionth_customer", "bacon", "birthday", "valentine", "new_year_2011", "common", "menace", "aurora", "copper", "home", "builder", "yearn", "zombie_horse", "hero", "twisted", "moonlight_trail", "crafter", "translator_chinese", "test", "db", "oxeye", "snowman", "spade", "blueprint", "translator_japanese", "avalanche", "cold_shoulder", "winter_wings", "pounce", "snow_golem"};
-    private static final String[] MOJANG_NAMES = {"Mojang Cape", "Classic Mojang Cape", "Mojang Studios Cape", "Mojang Office Cape", "Migrator Cape", "Vanilla Cape", "Founder's Cape", "15th Anniversary Cape", "Cherry Blossom Cape", "Pan Cape", "Minecraft Experience Cape", "MCC 15th Year Cape", "Purple Heart Cape", "Follower's Cape", "Translator Cape", "Moderator Cape", "Realms Mapmaker Cape", "Cobalt Cape", "Scrolls Cape", "Turtle Cape", "Prismarine Cape", "Millionth Customer Cape", "Bacon Cape", "Birthday Cape", "Valentine Cape", "New Year's 2011 Cape", "Common Cape", "Menace Cape", "Aurora Cape", "Copper Cape", "Home Cape", "Builder Cape", "Yearn Cape", "Zombie Horse Cape", "Hero Cape", "Twisted Cape", "Moonlight Trail Cape", "Crafter Cape", "Chinese Translator Cape", "Test Cape", "dB Cape", "Oxeye Cape", "Snowman Cape", "Spade Cape", "Document Cape", "Japanese Translator Cape", "Avalanche Cape", "Cold Shoulder Cape", "Winter Wings Cape", "Pounce Cape", "Snow Golem Cape"};
+    private static final String[] MOJANG_NAMES = {"Mojang Cape", "Mojang (Classic) Cape", "Mojang Studios Cape", "Mojang Office Cape", "Migrator Cape", "Vanilla Cape", "Founder's Cape", "15th Anniversary Cape", "Cherry Blossom Cape", "Pan Cape", "Minecraft Experience Cape", "MCC 15th Year Cape", "Purple Heart Cape", "Follower's Cape", "Translator Cape", "Mojira Moderator Cape", "Realms Mapmaker Cape", "Cobalt Cape", "Scrolls Cape", "Turtle Cape", "Prismarine Cape", "Millionth Customer Cape", "Bacon Cape", "Birthday Cape", "Valentine Cape", "New Year's 2011 Cape", "Common Cape", "Menace Cape", "Aurora Cape", "Copper Cape", "Home Cape", "Builder Cape", "Yearn Cape", "Zombie Horse Cape", "Hero Cape", "Twisted Cape", "Moonlight Trail Cape", "Crafter Cape", "Translator (Chinese) Cape", "Test Cape", "dB Cape", "Oxeye Cape", "Snowman Cape", "Spade Cape", "Blueprint Cape", "Translator (Japanese) Cape", "Avalanche Cape", "Cold Shoulder Cape", "Winter Wings Cape", "Pounce Cape", "Snow Golem Cape"};
     // Lunar staff cloaks in the local catalog, unlocked by clearing their "special" flag
     private static final int[] STAFF_CAPE_IDS = {9372, 9371, 9370, 8398, 5623, 5255, 5147, 3728, 1984, 1467, 1103};
 
@@ -47,6 +51,7 @@ public final class LarpRuntime {
     }
 
     public static void bootstrap() {
+        logDiagnostics();
 
         Path assets = lunarAssetsDir();
         if (assets != null) {
@@ -72,6 +77,53 @@ public final class LarpRuntime {
         }, "larp");
         t.setDaemon(true);
         t.start();
+    }
+
+    private static void logDiagnostics() {
+        try {
+            String version = "dev";
+            try (InputStream in = LarpRuntime.class.getResourceAsStream(
+                    "/gg/larp/minecraft/loader/core/core.properties")) {
+                if (in != null) {
+                    Properties props = new Properties();
+                    props.load(in);
+                    version = props.getProperty("version", version);
+                }
+            }
+            log.info("larp: %s starting (platform %s, java %s, %s %s)", version,
+                    System.getProperty("larp.loader.platform", "unknown"),
+                    System.getProperty("java.version"),
+                    System.getProperty("os.name"), System.getProperty("os.arch"));
+            log.info("larp: lunar jar: %s", describeLunarJar());
+        } catch (Throwable t) {
+            log.warn("larp: diagnostics failed: %s", t.toString());
+        }
+    }
+
+    private static String describeLunarJar() {
+        try {
+            URL url = CosmeticService.class.getProtectionDomain().getCodeSource().getLocation();
+            if (url == null) {
+                return "not found on the class path";
+            }
+            Path jar;
+            try {
+                jar = Paths.get(url.toURI());
+            } catch (Exception e) {
+                String path = java.net.URLDecoder.decode(url.getFile(), "UTF-8");
+                if (path.length() > 2 && path.charAt(0) == '/' && path.charAt(2) == ':') {
+                    path = path.substring(1);
+                }
+                jar = Paths.get(path);
+            }
+            if (!Files.isRegularFile(jar)) {
+                return url.toString();
+            }
+            return String.format("%s (%d bytes, %s)", jar.getFileName(), Files.size(jar),
+                    new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date(Files.getLastModifiedTime(jar).toMillis())));
+        } catch (Throwable t) {
+            return "unknown (" + t + ")";
+        }
     }
 
     private static void requestRefresh() {
