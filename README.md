@@ -3,8 +3,9 @@
 A single-jar client patch for **Lunar Client** that unlocks cosmetics, emotes, sprays and badges locally,
 persists your Lunar state across launches, adds the five **MineCon capes** (2011, 2012, 2013, 2015, 2016)
 and the **51 Mojang/vanilla capes** (Mojang, Classic Mojang, Mojang Studios, Mojang Office, Migrator,
-Vanilla, Founder's, pan, turtle, bacon...) to Lunar's cloaks tab, unlocks Lunar's own staff cloaks that
-ship in the local catalog, and enables Lunar's staff modules (xray, bhop, nametags).
+Vanilla, Founder's, pan, turtle, bacon...) to Lunar's cloaks tab, unlocks every special item in Lunar's
+catalog (staff cloaks, event/creator capes, pets, shields, wings...), and enables Lunar's staff modules
+(xray, bhop, nametags).
 
 **No multiplayer, no relay, no server component, no telemetry.** Everything happens inside your client;
 nothing is ever sent to Lunar's backend or to any server of ours.
@@ -24,8 +25,9 @@ needs Lunar's own jar on your machine).
 - Injects the five MineCon capes and the 51 Mojang/vanilla capes into the cloaks tab so you can preview and
   wear them; the cape textures are bundled in the jar and copied into Lunar's `dev_cosmetics` asset folder on
   first launch.
-- Unlocks Lunar's staff cloaks that ship in the local catalog (Lunar Client Staff, Lunar Developer, staff
-  holiday/summer cloaks...) by clearing their `special` flag, so the tab offers them like any other cloak.
+- Unlocks every special item in Lunar's local catalog — staff cloaks (Lunar Client Staff, Lunar Developer...),
+  event/creator capes, event pets, rare shields, wings, auras and more, across 14 categories — by clearing
+  their `special` flag, so each tab offers them like any other item.
 - Unlocks Lunar's staff modules (xray, bhop, nametags) locally: their availability flags live in obfuscated
   classes, so the patch finds those classes by the shape of their class files at login and keeps the flags set
   (re-applied every second, because Lunar re-locks them on disconnect).
@@ -101,9 +103,11 @@ macOS).
   `900011..900061` (Mojang/vanilla). Lunar's catalog reload clears that map, so the store map is wrapped in a map that
   refuses to lose those ids: reloads and logins rebuild the catalog from a store that still contains the capes,
   and no dangling cosmetic id ever reaches the cloak renderer.
-- Lunar's staff cloaks ship in the local catalog flagged `special`, which keeps them out of the cloaks tab. The
-  patch clears that flag on the store entries (the flag's obfuscated field is located by probing: the boolean
-  whose temporary clear makes `isSpecial()` report false), so the tab offers them normally.
+- Lunar's special items (staff cloaks, event/creator capes, pets, shields, wings...) ship in the local catalog
+  flagged `special`, which keeps them out of the tabs. The patch clears that flag on **every** store entry
+  (the flag's obfuscated field is located by probing: the boolean whose temporary clear makes `isSpecial()`
+  report false), so the tabs offer them normally — and items flagged `special` by future Lunar updates are
+  unlocked automatically.
 - Obfuscated Lunar classes and members are located by structure (method shapes, field types), not by name. The
   only mixins target Lunar's protobuf service stubs, whose names are stable across Lunar versions - that is what
   keeps the patch working across Lunar updates.

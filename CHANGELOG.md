@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Unlocks **every special item** in Lunar's catalog, not just the 11 staff cloaks: ~304 entries across
+  14 categories (event/creator cloaks, event pets, rare shields, wings, auras, glasses, neckwear,
+  suits, shoes, hats, backpacks, bandanna, wristwear). The hardcoded id list is gone — special items
+  added by future Lunar updates unlock automatically.
+
 ## 0.2.2
 
 - Staff cloak unlock is no longer one-shot: if Lunar's catalog has not loaded the staff cloak entries when the
