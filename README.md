@@ -2,8 +2,9 @@
 
 A single-jar client patch for **Lunar Client** that unlocks cosmetics, emotes, sprays and badges locally,
 persists your Lunar state across launches, adds the five **MineCon capes** (2011, 2012, 2013, 2015, 2016)
-and the three **Mojang staff capes** (Mojang, Classic Mojang, Mojang Studios) to Lunar's cloaks tab, and
-unlocks Lunar's own staff cloaks that ship in the local catalog.
+and the **51 Mojang/vanilla capes** (Mojang, Classic Mojang, Mojang Studios, Mojang Office, Migrator,
+Vanilla, Founder's, pan, turtle, bacon...) to Lunar's cloaks tab, unlocks Lunar's own staff cloaks that
+ship in the local catalog, and enables Lunar's staff modules (xray, bhop, nametags).
 
 **No multiplayer, no relay, no server component, no telemetry.** Everything happens inside your client;
 nothing is ever sent to Lunar's backend or to any server of ours.
@@ -20,7 +21,7 @@ needs Lunar's own jar on your machine).
   and unlocks Lunar+ colors and logo colors.
 - Saves and restores your Lunar state yourself, in plain binary files: outfits, selected outfit, equipped
   emotes/sprays, badge, logo color and Lunar+ color.
-- Injects the five MineCon capes and the three Mojang staff capes into the cloaks tab so you can preview and
+- Injects the five MineCon capes and the 51 Mojang/vanilla capes into the cloaks tab so you can preview and
   wear them; the cape textures are bundled in the jar and copied into Lunar's `dev_cosmetics` asset folder on
   first launch.
 - Unlocks Lunar's staff cloaks that ship in the local catalog (Lunar Client Staff, Lunar Developer, staff
@@ -97,7 +98,7 @@ macOS).
 - The patch overwrites Lunar's protobuf service stubs (cosmetic/emote/spray/badge login and equip calls) so the
   unlocks and the saves happen through Lunar's own code paths.
 - The capes are injected into Lunar's cosmetics manager store map under ids `900001..900005` (MineCon) and
-  `900011..900013` (Mojang). Lunar's catalog reload clears that map, so the store map is wrapped in a map that
+  `900011..900061` (Mojang/vanilla). Lunar's catalog reload clears that map, so the store map is wrapped in a map that
   refuses to lose those ids: reloads and logins rebuild the catalog from a store that still contains the capes,
   and no dangling cosmetic id ever reaches the cloak renderer.
 - Lunar's staff cloaks ship in the local catalog flagged `special`, which keeps them out of the cloaks tab. The
@@ -111,8 +112,8 @@ macOS).
 
 - Tested against Lunar Client's multiver jar on Minecraft 1.8.9 (Forge/LaunchWrapper) and 26.x (Fabric).
 - Minecraft version range = whatever Lunar Client's multiver jar supports; this patch rides on top of it.
-  Minecraft 1.7.10 and older are **not** reachable: Lunar Client itself does not run there. Unlockers that work
-  on 1.7 modify the vanilla client directly — a different approach, outside this project's scope.
+  Lunar's legacy bundle reaches back to 1.7.10, but this patch is only tested on the versions above; on older
+  versions the patch degrades gracefully (features log and skip, the game still boots).
 - ModLauncher 2-8 (Forge 1.14-1.16) is not supported; everything newer is.
 - A Lunar update that renames an obfuscated class or method only degrades the unlock mixins (the one place names
   are assumed); the capes, saves and loader keep working through structural discovery. See "Update safety" above.

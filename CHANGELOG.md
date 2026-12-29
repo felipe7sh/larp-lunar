@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Adds the **51 Mojang/vanilla capes** (Mojang, Classic Mojang, Mojang Studios, Mojang Office, Migrator,
+  Vanilla, Founder's, pan, turtle, bacon...) to the cloaks tab, ids `900011..900061`.
+- Unlocks Lunar's own staff cloaks that ship in the local catalog by clearing their `special` flag.
+- Unlocks Lunar's staff modules (xray, bhop, nametags) locally: the availability flags live in obfuscated
+  classes, found by the shape of their class files and re-applied every second (Lunar re-locks on disconnect).
+- Cape textures are converted to Lunar's 88x68 cloak frames and bundled in the jar.
+
 ## 0.1.0
 
 - First public release of **Larp**, a single-jar patch for Lunar Client.
